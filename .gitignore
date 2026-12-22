@@ -4,3 +4,5 @@ bot_accounts.json
 __pycache__/
 *.pyc
 新建文件夹/
+node_modules/
+.npm-cache/

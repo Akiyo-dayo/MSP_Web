@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /admin_board.html
+Disallow: /api/
+Disallow: /NachoMc/backup/
+
+Sitemap: https://akiyo.fun/sitemap.xml

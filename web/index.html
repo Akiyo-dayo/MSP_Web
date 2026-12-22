@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN" class="js">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>月弦阁 · 深空联合中继站</title>
+    <meta name="description" content="月弦阁 · 小千 Bot 娱乐机器人官网（鸣潮深空联合主题）。提供实时对话、AI 图像生成、可定制人设、游戏工具、价格方案与实时节点状态查询。" />
+    <meta name="theme-color" content="#11141D" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        var map = {
+          '/index': '/',
+          '/index.html': '/',
+          '/home': '/',
+          '/guide.html': '/guide',
+          '/pay.html': '/pay',
+          '/status.html': '/status',
+          '/board.html': '/board'
+        };
+        var p = window.location.pathname;
+        var cleaned = p.length > 1 ? p.replace(/\/+$/, '') : p;
+        if (map[cleaned]) cleaned = map[cleaned];
+        if (cleaned !== p) {
+          window.history.replaceState(null, '', cleaned + window.location.search + window.location.hash);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
