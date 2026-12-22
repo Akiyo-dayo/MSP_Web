@@ -45,8 +45,31 @@
    ```
    - 以 **UTF-8 无 BOM** 保存 `nginx.conf`。
    - 保留原有 `location / { try_files $uri $uri/ =404; }` 不动（未知 URL 继续返回真实 404 与 `404.html`）。
-6. **测试与平滑重载**
-   - 在 Nginx 目录下执行 `nginx.exe -t`；只有返回码为 0 才执行 `nginx.exe -s reload`（只平滑重载 Nginx，绝不重启 Python 后端）。
+6. **测试与平滑重载（关键：必须用 SYSTEM 一次性计划任务）**
+   - 本机 Nginx 由 NSSM 服务 **`akiyo-nginx`**（`C:\Komari\nssm.exe`，`LocalSystem`，Session 0）托管，master 进程以 `NT AUTHORITY\SYSTEM` 运行。
+   - 直接在 SSH 会话里执行 `nginx.exe -s reload` 会报 `OpenEvent("Global\ngx_reload_<pid>") failed (5: Access is denied)`（跨会话/跨令牌打不开 Global 事件对象）。**不要用 `Restart-Service` 粗暴重启，也不要重启 Python 后端。**
+   - 正确做法（已在 2026-12-12 与 2026-12-22 实测验证）：
+     1. 先执行 `nginx.exe -t`（可在 Nginx 目录用 `cmd /c "nginx.exe -t 2>&1"`，退出码必须为 0）。
+     2. 通过一次性 `SYSTEM` 计划任务发出 `-s reload` 信号，用完立即注销任务：
+     ```powershell
+     $nginxDir = 'C:\Users\Administrator\Desktop\Work\nginx-1.28.0'
+     $pidFile = Join-Path $nginxDir 'logs\nginx.pid'
+     $masterPidBefore = [int]([IO.File]::ReadAllText($pidFile).Trim())
+     $tn = 'AkiyoNginxReload_' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+     try {
+         $act = New-ScheduledTaskAction -Execute (Join-Path $nginxDir 'nginx.exe') -Argument '-s reload' -WorkingDirectory $nginxDir
+         $princ = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+         Register-ScheduledTask -TaskName $tn -Action $act -Principal $princ -Force | Out-Null
+         Start-ScheduledTask -TaskName $tn
+         Start-Sleep -Seconds 3
+         if ((Get-ScheduledTaskInfo -TaskName $tn).LastTaskResult -ne 0) { throw 'reload task failed' }
+     } finally {
+         Unregister-ScheduledTask -TaskName $tn -Confirm:$false -ErrorAction SilentlyContinue
+     }
+     # master PID 应保持不变，worker PID 会更新
+     Get-Process -Id $masterPidBefore
+     ```
+   - 若 `nginx -t` 失败或重载后验收不通过：恢复备份的 `nginx.conf` 与被覆盖文件，用同一 SYSTEM 计划任务方式重载。
 7. **验收清单（全部通过才算上线完成）**
    - `https://akiyo.fun/` 200 且 HTML 含 `/assets/app/index-` 打包入口。
    - `/guide`、`/pay`、`/status`、`/board` 与 `.html` 兼容地址全部 200 并正常渲染页面。
@@ -61,4 +84,4 @@
 若验收任一关键项失败：
 1. 用 `Work\backup_<时间戳>\html\` 中备份的 `index.html`、4 个 `.html` 页面、`sitemap.xml` 覆盖回 `html\`，删除新增的 `html\assets\app`（新增目录删除不影响旧站）。
 2. 恢复备份的 `conf\nginx.conf`。
-3. `nginx.exe -t` 通过后执行 `nginx.exe -s reload` 平滑恢复。
+3. `nginx.exe -t` 通过后按第 6 步的 SYSTEM 一次性计划任务方式执行 `-s reload` 平滑恢复。
